@@ -155,7 +155,7 @@ export function parseClients(text) {
 
 function localCheck(r) {
   if (!r.nombre) return "falta el nombre";
-  if (!r.documento && !r.telefono) return "falta documento o teléfono";
+  if (!r.documento && !r.telefono && !r.carpeta_cliente) return "falta documento, teléfono o carpeta";
   return "";
 }
 

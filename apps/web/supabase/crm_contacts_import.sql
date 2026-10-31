@@ -13,12 +13,15 @@
 --   p_mode: 'manual'  → un cliente creado desde el formulario; si ya existe NO se toca y se avisa.
 --           'import'  → carga masiva; si ya existe se completan los datos vacíos.
 -- Empareja como la importación de pólizas: primero por documento, luego por teléfono.
+-- En 'import' también acepta filas solo con carpeta_cliente (clientes sacados de las carpetas de OneDrive,
+-- ver scripts/clientes_desde_onedrive.py) y, si no hubo documento ni teléfono que coincida, empareja por carpeta.
 -- Devuelve una fila por registro: (fila, resultado, detalle, contact_id)
 --   resultado = creado | actualizado | existe | error
 
 alter table crm_contacts add column if not exists birth_date date;  -- ver crm_birthdays.sql
 alter table crm_contacts add column if not exists advisor text;     -- asesor responsable del cliente
 create index if not exists crm_contacts_advisor_idx on crm_contacts (advisor);
+create index if not exists crm_contacts_folder_idx on crm_contacts (onedrive_folder) where onedrive_folder is not null;
 
 create or replace function crm_norm_phone(p text) returns text language sql immutable as $$
   select case
@@ -63,7 +66,7 @@ declare
   v_contact uuid; v_other_doc text; v_other_name text; v_note text;
   v_by_doc uuid;
   v_has_policy boolean; v_notes text; v_pol_status text; v_line text; v_existing uuid; v_pol_txt text;
-  v_issue date; v_pstart date; v_pend date; v_birth date; v_plate text; v_sid uuid;
+  v_issue date; v_pstart date; v_pend date; v_birth date; v_plate text; v_sid uuid; v_folder text;
 begin
   if auth.role() <> 'authenticated' then raise exception 'no autorizado'; end if;
   if jsonb_typeof(p_rows) <> 'array' then raise exception 'se esperaba una lista de clientes'; end if;
@@ -78,6 +81,7 @@ begin
       v_doc := crm_norm_doc(r ->> 'documento');
       v_phone := crm_norm_phone(r ->> 'telefono');
       v_email := nullif(lower(btrim(r ->> 'email')), '');
+      v_folder := nullif(btrim(r ->> 'carpeta_cliente'), '');
       v_birth := crm_parse_date(r ->> 'fecha_nacimiento');
       if v_birth is not null and (v_birth > current_date or v_birth < date '1900-01-01') then
         raise exception 'fecha de nacimiento inválida (%)', r ->> 'fecha_nacimiento';
@@ -93,7 +97,9 @@ begin
       v_note := ''; v_pol_txt := '';
 
       if v_name is null then raise exception 'falta el nombre'; end if;
-      if v_doc is null and v_phone is null then raise exception 'falta documento o teléfono'; end if;
+      if v_doc is null and v_phone is null and (p_mode <> 'import' or v_folder is null) then
+        raise exception 'falta documento o teléfono';
+      end if;
       if v_phone is not null and length(v_phone) < 7 then raise exception 'teléfono inválido (%)', r ->> 'telefono'; end if;
       if v_email is not null and v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'correo inválido (%)', v_email; end if;
       if v_has_policy then
@@ -128,6 +134,10 @@ begin
           v_note := ' ⚠ unido por teléfono a "' || coalesce(v_other_name, '?') || '"';
         end if;
         v_contact := coalesce(v_by_doc, v_contact);
+      end if;
+      -- Carpeta de OneDrive: solo si no coincidió por documento ni teléfono
+      if v_contact is null and v_folder is not null and p_mode = 'import' then
+        select c.id into v_contact from crm_contacts c where c.onedrive_folder = v_folder limit 1;
       end if;
 
       if v_contact is not null and p_mode = 'manual' then
