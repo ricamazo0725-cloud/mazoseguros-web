@@ -368,6 +368,59 @@ revoke all on function crm_advisor_pending_count() from public, anon, authentica
 grant execute on function crm_advisor_reminders(text, int) to service_role;
 grant execute on function crm_advisor_pending_count() to service_role;
 
+-- ───────────── Bandeja de recordatorios por asesor ─────────────
+-- Recordatorios que se le deben mandar a un asesor. Quedan "pendientes" hasta que el
+-- asesor abre la ventana de 24 h (escribe al bot o toca "Ver recordatorios" en la
+-- plantilla diaria); entonces el bot se los entrega de a 5.
+create table if not exists crm_advisor_outbox (
+  id bigserial primary key,
+  advisor text not null,                     -- 57 + 10 dígitos
+  soat_id uuid not null references crm_soat(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  sent_at timestamptz,
+  unique (advisor, soat_id)
+);
+create index if not exists crm_advisor_outbox_pending_idx on crm_advisor_outbox (advisor) where sent_at is null;
+alter table crm_advisor_outbox enable row level security;
+drop policy if exists "admin all crm_advisor_outbox" on crm_advisor_outbox;
+create policy "admin all crm_advisor_outbox" on crm_advisor_outbox
+  for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+
+create or replace function crm_outbox_pending(p_advisor text) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from crm_advisor_outbox
+  where advisor = regexp_replace(coalesce(p_advisor, ''), '\D', '', 'g') and sent_at is null
+$$;
+
+-- Entrega los siguientes p_limit recordatorios de la bandeja (los más próximos a vencer primero)
+create or replace function crm_outbox_take(p_advisor text, p_limit int default 5) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_adv text := regexp_replace(coalesce(p_advisor, ''), '\D', '', 'g');
+  r record; v_out jsonb := '[]'::jsonb; v_n int := 0; v_left int;
+begin
+  for r in
+    select o.id, s from crm_advisor_outbox o join crm_soat s on s.id = o.soat_id
+    where o.advisor = v_adv and o.sent_at is null
+    order by s.end_date, s.plate limit p_limit
+  loop
+    v_out := v_out || crm_reminder_for_advisor(r.s, v_adv);
+    update crm_advisor_outbox set sent_at = now() where id = r.id;
+    v_n := v_n + 1;
+  end loop;
+  if v_n = 0 then return '[]'::jsonb; end if;
+  v_left := crm_outbox_pending(v_adv);
+  return jsonb_build_array(crm_msg_text('📨 Te mando ' || v_n || ' recordatorio(s) de SOAT para reenviar a los clientes:'))
+    || v_out
+    || jsonb_build_array(crm_msg_text(
+         case when v_left > 0 then '📬 Quedan *' || v_left || '*. Escribe *más* para recibir los siguientes.'
+              else '✅ Esos eran todos los recordatorios pendientes.' end));
+end $$;
+revoke all on function crm_outbox_pending(text) from public, anon, authenticated;
+revoke all on function crm_outbox_take(text, int) from public, anon, authenticated;
+grant execute on function crm_outbox_pending(text) to service_role;
+grant execute on function crm_outbox_take(text, int) to service_role;
+
 -- ───────────── Modo asesor del bot ─────────────
 create or replace function crm_advisor_step(p_phone text, p_text text default null, p_reply_id text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -390,6 +443,13 @@ begin
   -- Foto o PDF: la lee /api/crm/media/ingest y responde aparte con los datos
   if v_last_type in ('image', 'document') then
     v_out := jsonb_build_array(crm_msg_text('📷 Recibido. Estoy leyendo el SOAT, en unos segundos te mando los datos…'));
+
+  -- Bandeja pendiente: al abrir la conversación (saludo, "más", "ver recordatorios"…) se entrega primero
+  elsif to_regclass('crm_advisor_outbox') is not null and crm_outbox_pending(v_phone) > 0
+        and (v_in in ('', 'hola', 'mas', 'siguientes', 'seguir', 'ok', 'listo', 'gracias', 'menu', 'ayuda', 'inicio',
+                      'recordar', 'recordatorio', 'recordatorios', 'ver recordatorios', 'a_ayuda', 'modo asesor', 'asesor')
+             or v_in ~ '^(buenos|buenas|hola)\M') then
+    v_out := crm_outbox_take(v_phone, 5);
 
   elsif v_in in ('', 'hola', 'menu', 'ayuda', 'inicio', 'help', 'a_ayuda', 'opciones', 'modo asesor', 'asesor') or v_in ~ '^(buenos|buenas|hola)\M' then
     v_out := jsonb_build_array(crm_msg_buttons(

@@ -24,8 +24,7 @@ export async function POST(request) {
 
   const { data: pending, error: e1 } = await sb.rpc("crm_advisor_pending_count");
   if (e1) return json({ error: e1.message }, 500);
-  const count = Number(pending || 0);
-  if (!count) return json({ ok: true, count: 0, results: [] });
+  const globalCount = Number(pending || 0);
 
   const { data: advisors, error } = await sb.from("crm_advisors").select("phone, name").eq("active", true);
   if (error) return json({ error: error.message }, 500);
@@ -34,9 +33,16 @@ export async function POST(request) {
   const tplSoat = env["GUPSHUP_TPL_SOAT_ID"];
   const results = [];
   for (const { phone, name } of advisors || []) {
+    // Bandeja del asesor (recordatorios cargados para él que esperan a que abra la ventana)
+    const { data: queued } = await sb.rpc("crm_outbox_pending", { p_advisor: phone });
+    const inbox = Number(queued || 0);
+    const count = inbox || globalCount;
+    if (!count) continue;
     try {
       if (await windowOpen(sb, phone)) {
-        const { data: msgs, error: e2 } = await sb.rpc("crm_advisor_reminders", { p_advisor: phone, p_limit: 5 });
+        const { data: msgs, error: e2 } = inbox
+          ? await sb.rpc("crm_outbox_take", { p_advisor: phone, p_limit: 5 })
+          : await sb.rpc("crm_advisor_reminders", { p_advisor: phone, p_limit: 5 });
         if (e2) throw new Error(e2.message);
         for (const m of Array.isArray(msgs) ? msgs : []) await sendMessage(sb, phone, m);
         results.push({ phone, sent: "reminders", n: (msgs || []).length });
@@ -58,5 +64,5 @@ export async function POST(request) {
       results.push({ phone, sent: false, reason: e.message });
     }
   }
-  return json({ ok: true, count, results });
+  return json({ ok: true, count: globalCount, results });
 }
