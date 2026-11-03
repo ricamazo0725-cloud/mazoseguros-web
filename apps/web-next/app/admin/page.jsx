@@ -12,6 +12,7 @@ import AgendaPanel from "@/components/admin/AgendaPanel";
 import PushToggle from "@/components/admin/PushToggle";
 import PoliciesPanel from "@/components/admin/PoliciesPanel";
 import SoatPanel from "@/components/admin/SoatPanel";
+import RemindersPanel from "@/components/admin/RemindersPanel";
 import InboxPanel from "@/components/admin/InboxPanel";
 import DashboardPanel from "@/components/admin/DashboardPanel";
 import { unreadConversations } from "@/lib/crm";
@@ -23,6 +24,7 @@ const NAV = [
   { key: "Clientes", icon: "M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21c0-4 4-6 8-6s8 2 8 6", group: "crm" },
   { key: "Tablero", icon: "M4 20V10m6 10V4m6 16v-7m4 7H2", group: "crm" },
   { key: "SOAT", icon: "M5 16l1.5-5h11L19 16M5 16h14v3H5zM7.5 19v1.5M16.5 19v1.5M8 11l1.5-4h5L16 11", group: "crm" },
+  { key: "Recordatorios", icon: "M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21a2 2 0 0 0 4 0", group: "crm" },
   { key: "Pólizas", icon: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6", group: "crm" },
   { key: "Agenda", icon: "M5 5h14v15H5zM5 9h14M9 3v4M15 3v4", group: "crm" },
   { key: "Cotizaciones", icon: "M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2zM9 9h6M9 13h6", group: "crm" },
@@ -240,7 +242,8 @@ function Dashboard() {
               </button>
             </div>
             {tab === "Pólizas" && <PoliciesPanel onOpenContact={openClient} />}
-            {tab === "SOAT" && <SoatPanel onOpenContact={openClient} />}
+            {tab === "Recordatorios" && <RemindersPanel onOpenContact={openClient} />}
+            {tab === "SOAT" &&<SoatPanel onOpenContact={openClient} />}
             {tab === "Agenda" && <AgendaPanel preset={schedulePreset} onPresetUsed={clearPreset} />}
             {tab === "Contenido" && <ContentEditor />}
             {tab === "Imágenes" && <MediaEditor />}

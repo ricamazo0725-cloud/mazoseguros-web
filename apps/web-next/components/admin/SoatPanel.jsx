@@ -77,7 +77,7 @@ function SendNow({ kind, id }) {
       <button
         type="button"
         disabled={state === "sending"}
-        className="text-xs font-mono text-muted hover:text-accent"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-accent hover:text-accent transition-colors"
         onClick={async () => {
           if (!confirm("¿Enviar ya el recordatorio de vencimiento al cliente por WhatsApp y correo?")) return;
           setState("sending");
@@ -119,7 +119,7 @@ function SendToAdvisor({ s }) {
   const invite = `Hola${adv?.name ? " " + adv.name.split(" ")[0] : ""}, escríbele "hola" al bot de Mazoseguros para mandarte los recordatorios de SOAT: ${openLink}`;
   if (!open)
     return (
-      <button type="button" className="text-xs font-mono text-muted hover:text-accent" onClick={() => setOpen(true)}>
+      <button type="button" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-accent hover:text-accent transition-colors" onClick={() => setOpen(true)}>
         🙋 Enviar al asesor
       </button>
     );
@@ -189,8 +189,70 @@ function SendToAdvisor({ s }) {
   );
 }
 
+// Texto de la plantilla de Meta "recordatorio_vencimiento" para enviarlo desde tu WhatsApp
+function waReminderHref(kind, doc, phone) {
+  const due = doc.end_date || doc.expiry_date;
+  const [yy, mm, dd] = String(due || "").split("-");
+  const text =
+    `Cordial saludo Sr/Sra ${doc.owner_name || doc.contact_name || "cliente"}, le recordamos que el ${kind === "soat" ? "SOAT" : "revisión técnico-mecánica"} ` +
+    `del vehículo de placa ${doc.plate} ${doc.days_left < 0 ? "venció" : "vence"} el ${dd}/${mm}/${yy}. Estamos atentos a su renovación.\n\n` +
+    `Cordialmente, Jesús Mazo – Mazoseguros\nCel. 3103897969`;
+  return `${waLink(phone)}?text=${encodeURIComponent(text)}`;
+}
+
+// Bloque de vencimiento: cuenta regresiva grande + fecha
+function DueBlock({ date, days, status }) {
+  const tone =
+    status === "renovado"
+      ? "bg-slate-100 text-slate-600 border-slate-200"
+      : days == null
+      ? "bg-red-50 text-red-700 border-red-200"
+      : days < 0
+      ? "bg-red-50 text-red-700 border-red-200"
+      : days <= 7
+      ? "bg-red-50 text-red-700 border-red-200"
+      : days <= 30
+      ? "bg-amber-50 text-amber-800 border-amber-200"
+      : days <= 60
+      ? "bg-sky-50 text-sky-800 border-sky-200"
+      : "bg-emerald-50 text-emerald-800 border-emerald-200";
+  const big =
+    status === "renovado"
+      ? "Renovado"
+      : days == null
+      ? "Sin fecha"
+      : days < 0
+      ? `Venció hace ${-days} ${-days === 1 ? "día" : "días"}`
+      : days === 0
+      ? "Vence hoy"
+      : days === 1
+      ? "Vence mañana"
+      : `Vence en ${days} días`;
+  return (
+    <div className={`shrink-0 text-right rounded-xl border px-3 py-1.5 ${tone}`}>
+      <div className="text-sm font-bold leading-tight whitespace-nowrap">{big}</div>
+      {date && <div className="text-[11px] opacity-80 whitespace-nowrap">{fmtDate(date)}</div>}
+    </div>
+  );
+}
+
+// Placa estilo colombiano (amarilla con borde negro)
+function Plate({ plate }) {
+  return (
+    <span className="inline-flex items-center rounded-md border-2 border-slate-900 bg-[#F8D71B] px-2.5 py-0.5 font-mono text-lg font-black tracking-[0.12em] text-slate-900 shadow-sm">
+      {plate}
+    </span>
+  );
+}
+
+const WA_ICON = (
+  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden="true">
+    <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z" />
+  </svg>
+);
+
 // Gestión comercial del vencimiento + acceso directo a WhatsApp
-function FollowUp({ kind, doc, phone, onChanged }) {
+function FollowUp({ kind, doc, phone, onChanged, showWa = true }) {
   const [val, setVal] = useState(doc.follow_up || "");
   const [note, setNote] = useState(doc.follow_up_note || "");
   const [edit, setEdit] = useState(false);
@@ -206,13 +268,6 @@ function FollowUp({ kind, doc, phone, onChanged }) {
       setSaving(false);
     }
   };
-  // Mismo texto de la plantilla de Meta "recordatorio_vencimiento" (para enviarlo desde tu WhatsApp)
-  const due = doc.end_date || doc.expiry_date;
-  const [yy, mm, dd] = String(due || "").split("-");
-  const text =
-    `Cordial saludo Sr/Sra ${doc.owner_name || doc.contact_name || "cliente"}, le recordamos que el ${kind === "soat" ? "SOAT" : "revisión técnico-mecánica"} ` +
-    `del vehículo de placa ${doc.plate} ${doc.days_left < 0 ? "venció" : "vence"} el ${dd}/${mm}/${yy}. Estamos atentos a su renovación.\n\n` +
-    `Cordialmente, Jesús Mazo – Mazoseguros\nCel. 3103897969`;
   return (
     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-dashed border-border">
       <select
@@ -232,9 +287,9 @@ function FollowUp({ kind, doc, phone, onChanged }) {
           </option>
         ))}
       </select>
-      {phone && (
+      {showWa && phone && (
         <a
-          href={`${waLink(phone)}?text=${encodeURIComponent(text)}`}
+          href={waReminderHref(kind, doc, phone)}
           target="_blank"
           rel="noreferrer"
           className="text-[11px] font-mono px-2 py-1 rounded-full border border-border hover:border-accent hover:text-accent"
@@ -264,51 +319,82 @@ function FollowUp({ kind, doc, phone, onChanged }) {
   );
 }
 
-function SoatCard({ s, onEdit, onDelete, onOpenContact, showClient = true, onChanged }) {
+export function SoatCard({ s, onEdit, onDelete, onOpenContact, showClient = true, onChanged }) {
+  const phone = s.owner_phone || s.contact_phone;
+  const vehicle = [s.vehicle_class, s.brand, s.model_line, s.model_year].filter(Boolean).join(" ");
+  const [copied, setCopied] = useState(false);
   return (
-    <div className="doc-card p-4 space-y-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="font-mono font-bold text-lg tracking-wider">{s.plate}</span>
-          <Badge status={s.computed_status} />
+    <div className="doc-card p-4 sm:p-5 space-y-3 min-w-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Plate plate={s.plate} />
+            {(s.computed_status === "renovado" || s.computed_status === "sin_fecha") && <Badge status={s.computed_status} />}
+          </div>
+          <p className="text-sm text-slate-500 truncate">
+            {[vehicle, s.insurer, s.policy_number && `Póliza ${s.policy_number}`, s.premium != null && fmtMoney(s.premium)]
+              .filter(Boolean)
+              .join(" · ") || "—"}
+          </p>
         </div>
-        <span className={`text-xs font-mono ${s.days_left !== null && s.days_left <= 30 ? "text-accent" : "text-muted"}`}>
-          {fmtDate(s.end_date)} · {daysLabel(s.days_left)}
-        </span>
+        <DueBlock date={s.end_date} days={s.days_left} status={s.computed_status} />
       </div>
-      <div className="text-sm text-muted">
-        {[s.vehicle_class, s.brand, s.model_line, s.model_year].filter(Boolean).join(" ") || "—"}
-        {s.insurer && <> · {s.insurer}</>}
-        {s.policy_number && <> · Póliza {s.policy_number}</>}
-        {s.premium != null && <> · {fmtMoney(s.premium)}</>}
-      </div>
+
       {showClient && (
-        <div className="text-sm">
-          👤 {s.owner_name || "—"}
-          {s.owner_doc && <span className="font-mono text-xs text-muted"> · {[s.owner_doc_type, s.owner_doc].filter(Boolean).join(" ")}</span>}
-          {s.owner_phone && <span className="font-mono text-xs text-muted"> · +{s.owner_phone}</span>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-semibold text-slate-900">{s.owner_name || "Sin nombre"}</span>
+          {s.owner_doc && <span className="text-xs text-slate-500">{[s.owner_doc_type, s.owner_doc].filter(Boolean).join(" ")}</span>}
+          {phone && (
+            <button
+              type="button"
+              title="Copiar celular"
+              onClick={() => navigator.clipboard?.writeText(String(phone).replace(/^57/, "")).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              })}
+              className="text-xs font-mono text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-full px-2.5 py-0.5"
+            >
+              📞 +{phone} {copied ? "✓ copiado" : ""}
+            </button>
+          )}
           {s.contact_id && onOpenContact && (
-            <button onClick={() => onOpenContact(s.contact_id)} className="ml-2 text-xs font-mono text-accent hover:underline">
-              ver cliente →
+            <button onClick={() => onOpenContact(s.contact_id)} className="text-xs font-medium text-accent hover:underline">
+              Ver cliente →
             </button>
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-3 pt-1">
-        <ImageLink path={s.image_path} />
+
+      <div className="flex flex-wrap items-center gap-2">
+        {phone ? (
+          <a
+            href={waReminderHref("soat", s, phone)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-lg bg-whatsapp hover:bg-whatsapp-hover text-white text-sm font-semibold px-3.5 py-2 shadow-sm transition-colors"
+          >
+            {WA_ICON} Escribir por WhatsApp
+          </a>
+        ) : (
+          <span className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">Sin celular: agrégalo con Editar</span>
+        )}
         <SendNow kind="soat" id={s.id} />
         <SendToAdvisor s={s} />
-        {onEdit && <button onClick={() => onEdit(s)} className="text-xs font-mono text-muted hover:text-accent">Editar</button>}
-        {onDelete && (
-          <button
-            onClick={() => confirm(`¿Borrar el SOAT de ${s.plate}?`) && onDelete(s)}
-            className="text-xs font-mono text-muted hover:text-danger"
-          >
-            Borrar
-          </button>
-        )}
+        <span className="ml-auto flex items-center gap-3">
+          <ImageLink path={s.image_path} />
+          {onEdit && (
+            <button onClick={() => onEdit(s)} className="text-xs text-slate-500 hover:text-accent">
+              Editar
+            </button>
+          )}
+          {onDelete && (
+            <button onClick={() => confirm(`¿Borrar el SOAT de ${s.plate}?`) && onDelete(s)} className="text-xs text-slate-500 hover:text-red-600">
+              Borrar
+            </button>
+          )}
+        </span>
       </div>
-      {onChanged && <FollowUp kind="soat" doc={s} phone={s.owner_phone || s.contact_phone} onChanged={onChanged} />}
+      {onChanged && <FollowUp kind="soat" doc={s} phone={phone} onChanged={onChanged} showWa={false} />}
     </div>
   );
 }
@@ -432,7 +518,7 @@ function SoatForm({ initial, onSaved, onCancel }) {
 }
 
 // ───────────── Tecnomecánica ─────────────
-function RtmCard({ r, onEdit, onDelete, onOpenContact, showClient = true, onChanged }) {
+export function RtmCard({ r, onEdit, onDelete, onOpenContact, showClient = true, onChanged }) {
   return (
     <div className="doc-card p-4 space-y-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -743,7 +829,7 @@ export default function SoatPanel({ onOpenContact }) {
       </div>
 
       {error && <p className="text-xs text-danger font-mono">{error}</p>}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
         {rows.length === 0 && !error && <p className="text-sm text-muted font-mono">No hay registros en esta vista.</p>}
         {view === "rtm" && rows.map((r) => (
           <RtmCard

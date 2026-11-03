@@ -76,6 +76,22 @@ export async function listVehicleDocs(kind, { search = "", bucket = "d30", follo
   return check(await q) ?? [];
 }
 
+// SOAT + tecnomecánica juntos, ordenados por vencimiento (hoy primero). Sin renovados ni cerrados.
+// maxDays: hasta cuántos días adelante · overdue: true = vencidos sin renovar (más reciente primero)
+export async function listReminders({ maxDays = 30, overdue = false } = {}) {
+  const run = async (kind) => {
+    const view = kind === "rtm" ? "crm_rtm_view" : "crm_soat_view";
+    const dateCol = kind === "rtm" ? "expiry_date" : "end_date";
+    let q = sb().from(view).select("*").limit(1000).neq("computed_status", "renovado");
+    q = q.or("follow_up.is.null,follow_up.in.(contactado,cotizado)");
+    q = overdue ? q.lt("days_left", 0) : q.gte("days_left", 0).lte("days_left", maxDays);
+    q = q.order(dateCol, { ascending: !overdue, nullsFirst: false });
+    return ((check(await q) ?? []).map((r) => ({ ...r, kind, due: r[dateCol] })));
+  };
+  const [soat, rtm] = await Promise.all([run("soat"), run("rtm")]);
+  return [...soat, ...rtm].sort((a, b) => (overdue ? b.days_left - a.days_left : a.days_left - b.days_left));
+}
+
 export async function bucketCounts(kind, { followUp = "all", advisor = "" } = {}) {
   const view = kind === "rtm" ? "crm_rtm_view" : "crm_soat_view";
   const out = {};
