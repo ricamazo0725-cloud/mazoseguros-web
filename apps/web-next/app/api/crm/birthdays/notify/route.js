@@ -1,5 +1,6 @@
 import { supabaseAdmin, requireAdmin, json } from "@/lib/serverAuth";
-import { sendText, sendTemplate, windowOpen } from "@/lib/gupshup";
+import { sendText, sendTemplate, hasTemplate, windowOpen } from "@/lib/whatsapp";
+import { siteWhatsapp } from "@/lib/siteWhatsapp";
 import { sendMail, mailConfigured } from "@/lib/mailer";
 
 // Felicitación de cumpleaños AL CLIENTE por WhatsApp y correo, con mensaje de posventa.
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const SITE_WA = "573011367055";
+const SITE_WA = siteWhatsapp();
 const SITE_CALL = "301 278 8799";
 const LINE = {
   auto: "Autos", soat: "SOAT", salud: "Salud", vida: "Vida", propiedades: "Hogar", "obras-civiles": "Obras civiles",
@@ -85,16 +86,15 @@ async function greet(sb, c, { mark }) {
   if (!c.phone) log.push({ ...base, channel: "whatsapp", status: "omitido", detail: "sin celular" });
   else {
     try {
-      const tpl = process.env["GUPSHUP_TPL_CUMPLEANOS_ID"];
       if (await windowOpen(sb, c.phone)) {
         await sendText(sb, c.phone, wa, "cumpleaños");
         log.push({ ...base, channel: "whatsapp", destination: c.phone, status: "enviado", detail: "texto (ventana 24 h abierta)" });
-      } else if (tpl) {
-        await sendTemplate(sb, c.phone, tpl, [name || "cliente"], wa, "cumpleaños");
+      } else if (hasTemplate("CUMPLEANOS")) {
+        await sendTemplate(sb, c.phone, "CUMPLEANOS", [name || "cliente"], wa, "cumpleaños");
         log.push({ ...base, channel: "whatsapp", destination: c.phone, status: "enviado", detail: "plantilla" });
       } else {
         log.push({ ...base, channel: "whatsapp", destination: c.phone, status: "omitido",
-                   detail: "sin plantilla GUPSHUP_TPL_CUMPLEANOS_ID (fuera de la ventana de 24 h)" });
+                   detail: "sin plantilla de cumpleaños configurada (fuera de la ventana de 24 h)" });
       }
     } catch (e) {
       log.push({ ...base, channel: "whatsapp", destination: c.phone, status: "error", detail: e.message.slice(0, 300) });

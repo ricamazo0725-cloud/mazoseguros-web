@@ -1,9 +1,9 @@
 import CategoryIcon from "@/components/CategoryIcon";
 import { CATEGORY_ORDER, CATEGORY_DEFAULTS } from "@/lib/categoryDefaults";
-import seoConfig from "@/config/seo.json";
+import { siteWhatsapp } from "@/lib/siteWhatsapp";
 
 export default function InsuranceCategories({ categories, whatsapp }) {
-  const wa = (whatsapp || seoConfig.contact.whatsapp).replace(/\D/g, "");
+  const wa = siteWhatsapp(whatsapp);
 
   return (
     <section id="seguros" className="max-w-6xl mx-auto px-6 py-24">

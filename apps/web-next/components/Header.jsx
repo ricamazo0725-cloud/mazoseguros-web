@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Logo from "@/components/Logo";
-import seoConfig from "@/config/seo.json";
+import { siteWhatsapp } from "@/lib/siteWhatsapp";
 
 const NAV = [
   { to: "/#seguros", label: "Seguros" },
@@ -17,7 +17,7 @@ const NAV = [
 // props ya llegan resueltos desde el servidor.
 export default function Header({ logoUrl, whatsapp }) {
   const [scrolled, setScrolled] = useState(false);
-  const whatsappNumber = (whatsapp || seoConfig.contact.whatsapp).replace(/\D/g, "");
+  const whatsappNumber = siteWhatsapp(whatsapp);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);

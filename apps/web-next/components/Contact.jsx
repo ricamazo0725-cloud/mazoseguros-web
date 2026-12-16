@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { submitQuoteRequest } from "@/lib/quotes";
 import seoConfig from "@/config/seo.json";
+import { siteWhatsapp } from "@/lib/siteWhatsapp";
 
 export default function Contact({ data }) {
   const [form, setForm] = useState({ name: "", phone: "", category: "auto", message: "" });
   const [status, setStatus] = useState("idle");
 
-  const wa = (data?.whatsapp || seoConfig.contact.whatsapp).replace(/\D/g, "");
+  const wa = siteWhatsapp(data?.whatsapp);
   const mapsUrl = seoConfig.address.googleMapsUrl;
   const phone = (data?.phone || seoConfig.contact.phone).replace(/[^\d+]/g, "");
   // "+573012788799" → "301 278 8799"

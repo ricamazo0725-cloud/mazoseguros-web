@@ -1,5 +1,6 @@
 import { supabaseAdmin, requireAdmin, json } from "@/lib/serverAuth";
-import { sendText, sendTemplate, windowOpen } from "@/lib/gupshup";
+import { sendText, sendTemplate, hasTemplate, windowOpen } from "@/lib/whatsapp";
+import { siteWhatsapp } from "@/lib/siteWhatsapp";
 import { sendMail, mailConfigured } from "@/lib/mailer";
 
 // Recordatorio AL CLIENTE de vencimiento de SOAT y tecnomecánica, por WhatsApp y correo.
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 const LABEL = { soat: "SOAT", rtm: "revisión técnico-mecánica" };
-const SITE_WA = "573011367055";
+const SITE_WA = siteWhatsapp();
 const SITE_CALL = "301 278 8799";
 
 function fmt(ymd) {
@@ -90,16 +91,15 @@ async function notifyOne(sb, it, { mark }) {
     log.push({ ...base, channel: "whatsapp", status: "omitido", detail: "sin celular" });
   } else {
     try {
-      const tpl = process.env["GUPSHUP_TPL_VENCIMIENTO_ID"];
       if (await windowOpen(sb, it.phone)) {
         await sendText(sb, it.phone, wa, "recordatorio");
         log.push({ ...base, channel: "whatsapp", destination: it.phone, status: "enviado", detail: "texto (ventana 24 h abierta)" });
-      } else if (tpl) {
-        await sendTemplate(sb, it.phone, tpl, templateParams(it), wa, "recordatorio", process.env["GUPSHUP_TPL_VENCIMIENTO_IMAGE"] || null);
+      } else if (hasTemplate("VENCIMIENTO")) {
+        await sendTemplate(sb, it.phone, "VENCIMIENTO", templateParams(it), wa, "recordatorio", process.env["GUPSHUP_TPL_VENCIMIENTO_IMAGE"] || null);
         log.push({ ...base, channel: "whatsapp", destination: it.phone, status: "enviado", detail: "plantilla" });
       } else {
         log.push({ ...base, channel: "whatsapp", destination: it.phone, status: "omitido",
-                   detail: "sin plantilla GUPSHUP_TPL_VENCIMIENTO_ID (fuera de la ventana de 24 h)" });
+                   detail: "sin plantilla de vencimiento configurada (fuera de la ventana de 24 h)" });
       }
     } catch (e) {
       log.push({ ...base, channel: "whatsapp", destination: it.phone, status: "error", detail: e.message.slice(0, 300) });

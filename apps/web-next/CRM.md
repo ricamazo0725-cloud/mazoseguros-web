@@ -68,3 +68,14 @@ Ejecuta `crm_birthdays.sql` (y vuelve a correr `crm_contacts_import.sql` y `crm_
 ### Felicitación de cumpleaños al cliente
 
 `crm_birthdays.sql` (córrelo después de `crm_vehicle_reminders.sql`) programa a las 9:10 a. m. la felicitación: WhatsApp (plantilla `GUPSHUP_TPL_CUMPLEANOS_ID`, o texto si escribió en las últimas 24 h) y correo. El mensaje cambia según el cliente: con pólizas vigentes recuerda el acompañamiento posventa (siniestros, reclamaciones, cambios), menciona la póliza que vence en los próximos 60 días, ofrece una revisión gratuita de pólizas y pide referidos; sin pólizas ofrece una asesoría gratuita. Se envía una vez por año; en la ficha está **🎂 Enviar felicitación** con vista previa.
+
+## Línea nueva en Meta Cloud API (+57 314 717 3499)
+
+La línea de Meta no usa n8n: el sitio recibe el webhook en `/api/whatsapp/webhook`, guarda el mensaje, le pide la respuesta al bot (`crm_bot_step`) y la envía. La línea de Gupshup sigue igual mientras dura el cambio. Las respuestas salen por la línea por la que escribió la persona.
+
+1. **Token:** en Meta Business → Usuarios del sistema, crea uno administrador, asígnale la app y la cuenta de WhatsApp, y genera un token sin vencimiento con `whatsapp_business_messaging` y `whatsapp_business_management`.
+2. **Variables en Hostinger** (sección "Línea nueva" de `.env.local.example`): `META_WA_TOKEN`, `META_WA_PHONE_NUMBER_ID`, `META_WA_NUMBER`, `META_APP_SECRET`, `META_WA_VERIFY_TOKEN`. Publica.
+3. **Webhook:** en la app de Meta → WhatsApp → Configuración, URL `https://mazoseguros.com/api/whatsapp/webhook`, token = `META_WA_VERIFY_TOKEN`; suscribe el campo `messages`.
+4. Confirma que la app esté suscrita a la cuenta (`POST /{WABA_ID}/subscribed_apps` en el Explorador de la API Graph), que la app esté publicada y que la cuenta tenga método de pago.
+5. **Plantillas:** créalas en el Administrador de WhatsApp con los mismos textos y parámetros que las de Gupshup y pon sus nombres en `META_TPL_*`.
+6. Prueba escribiendo a la línea nueva. Cuando funcione: `WHATSAPP_LINEA=meta` y `NEXT_PUBLIC_WHATSAPP_NUMBER=573147173499`, y vuelve a desplegar.

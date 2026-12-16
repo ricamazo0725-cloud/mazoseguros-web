@@ -1,5 +1,5 @@
 import { requireAdmin, json } from "@/lib/serverAuth";
-import { sendMessage, windowInfo } from "@/lib/gupshup";
+import { sendMessage, windowInfo, lineNumber } from "@/lib/whatsapp";
 
 // Envío MANUAL desde el admin: manda al asesor el recordatorio de un SOAT
 // (imagen + texto para el cliente + enlace wa.me) como mensaje normal, sin plantilla.
@@ -9,10 +9,6 @@ import { sendMessage, windowInfo } from "@/lib/gupshup";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function botNumber() {
-  return String(process.env["GUPSHUP_SOURCE"] || "").replace(/\D/g, "");
-}
-
 export async function GET(request) {
   const auth = await requireAdmin(request);
   if (auth.error) return json({ error: auth.error }, auth.status);
@@ -20,7 +16,7 @@ export async function GET(request) {
   const { data, error } = await sb.from("crm_advisors").select("phone, name").eq("active", true).order("created_at");
   if (error) return json({ error: error.message }, 500);
   const advisors = await Promise.all((data || []).map(async (a) => ({ ...a, ...(await windowInfo(sb, a.phone)) })));
-  return json({ bot: botNumber(), advisors });
+  return json({ bot: lineNumber(), advisors });
 }
 
 export async function POST(request) {
@@ -36,7 +32,7 @@ export async function POST(request) {
   const w = await windowInfo(sb, adv.phone);
   if (!w.open) {
     return json(
-      { error: "El asesor no le ha escrito al bot en las últimas 24 h. Pídele que escriba *hola* al bot y vuelve a intentar.", window: false, bot: botNumber() },
+      { error: "El asesor no le ha escrito al bot en las últimas 24 h. Pídele que escriba *hola* al bot y vuelve a intentar.", window: false, bot: lineNumber() },
       409
     );
   }

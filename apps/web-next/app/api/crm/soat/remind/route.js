@@ -1,5 +1,5 @@
 import { supabaseAdmin, json } from "@/lib/serverAuth";
-import { sendMessage, sendTemplate, windowOpen } from "@/lib/gupshup";
+import { sendMessage, sendTemplate, hasTemplate, windowOpen } from "@/lib/whatsapp";
 
 // Recordatorio diario de SOAT a cada asesor activo (crm_advisors).
 // La llama Supabase (crm_soat_daily vía pg_cron + pg_net, 8 a. m.) con x-push-secret.
@@ -29,8 +29,8 @@ export async function POST(request) {
   const { data: advisors, error } = await sb.from("crm_advisors").select("phone, name").eq("active", true);
   if (error) return json({ error: error.message }, 500);
 
-  const tplAsesor = env["GUPSHUP_TPL_ASESOR_ID"];
-  const tplSoat = env["GUPSHUP_TPL_SOAT_ID"];
+  const tplAsesor = hasTemplate("ASESOR");
+  const tplSoat = hasTemplate("SOAT");
   const results = [];
   for (const { phone, name } of advisors || []) {
     // Bandeja del asesor (recordatorios cargados para él que esperan a que abra la ventana)
@@ -49,16 +49,16 @@ export async function POST(request) {
       } else if (tplAsesor) {
         const first = String(name || "asesor").trim().split(/\s+/)[0];
         await sendTemplate(
-          sb, phone, tplAsesor, [first, String(count)],
+          sb, phone, "ASESOR", [first, String(count)],
           `Hola ${first}, hoy tienes ${count} SOAT por recordar a clientes. [Ver recordatorios]`
         );
         results.push({ phone, sent: "template_asesor" });
       } else if (tplSoat) {
         const plates = String(body.plates || "").replace(/\s+/g, " ").slice(0, 900);
-        await sendTemplate(sb, phone, tplSoat, [String(count), plates], body.text || `${count} SOAT por vencer`);
+        await sendTemplate(sb, phone, "SOAT", [String(count), plates], body.text || `${count} SOAT por vencer`);
         results.push({ phone, sent: "template_soat" });
       } else {
-        results.push({ phone, sent: false, reason: "fuera de la ventana de 24 h y sin plantilla GUPSHUP_TPL_ASESOR_ID" });
+        results.push({ phone, sent: false, reason: "fuera de la ventana de 24 h y sin plantilla de asesores configurada" });
       }
     } catch (e) {
       results.push({ phone, sent: false, reason: e.message });

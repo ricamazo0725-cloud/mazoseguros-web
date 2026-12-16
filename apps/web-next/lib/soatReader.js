@@ -1,5 +1,5 @@
 // Solo para rutas de servidor. Lee la foto/PDF de un SOAT con Gemini y la guarda con crm_soat_save.
-import { sendText } from "@/lib/gupshup";
+import { sendText } from "@/lib/whatsapp";
 
 const FIELDS = {
   es_soat: { type: "BOOLEAN", description: "true si el documento es un SOAT colombiano (seguro obligatorio de accidentes de tránsito)" },

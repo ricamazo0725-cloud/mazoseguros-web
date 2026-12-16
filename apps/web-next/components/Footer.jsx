@@ -1,7 +1,8 @@
 import Logo from "@/components/Logo";
 import seoConfig from "@/config/seo.json";
+import { siteWhatsapp } from "@/lib/siteWhatsapp";
 
-export default function Footer({ logoUrl }) {
+export default function Footer({ whatsapp, logoUrl }) {
   return (
     <footer className="bg-primary text-primary-foreground">
       <div className="max-w-6xl mx-auto px-6 py-14 grid sm:grid-cols-3 gap-10">
@@ -41,8 +42,8 @@ export default function Footer({ logoUrl }) {
           <ul className="space-y-2 text-sm text-primary-foreground/80">
             <li>{seoConfig.contact.email}</li>
             <li>
-              <a href={`https://wa.me/${seoConfig.contact.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent("Hola, vengo del sitio web de Mazoseguros.")}`} target="_blank" rel="noreferrer" className="hover:text-primary-foreground">
-                WhatsApp: {seoConfig.contact.whatsapp.replace(/\D/g, "").replace(/^57/, "").replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3")}
+              <a href={`https://wa.me/${siteWhatsapp(whatsapp)}?text=${encodeURIComponent("Hola, vengo del sitio web de Mazoseguros.")}`} target="_blank" rel="noreferrer" className="hover:text-primary-foreground">
+                WhatsApp: {siteWhatsapp(whatsapp).replace(/^57/, "").replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3")}
               </a>
             </li>
             <li>

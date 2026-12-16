@@ -1,12 +1,10 @@
-import seoConfig from "@/config/seo.json";
-
-const DEFAULT_WHATSAPP = seoConfig.contact.whatsapp;
+import { siteWhatsapp } from "@/lib/siteWhatsapp";
 
 // Server Component — recibe el número ya resuelto por app/layout.jsx en vez
 // de pedirlo al navegador después del primer render (como hacía el
 // componente original).
 export default function FloatingWhatsApp({ whatsapp }) {
-  const wa = (whatsapp || DEFAULT_WHATSAPP).replace(/\D/g, "");
+  const wa = siteWhatsapp(whatsapp);
   const href = `https://wa.me/${wa}?text=${encodeURIComponent("Hola, quiero cotizar un seguro.")}`;
 
   return (

@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import seoConfig from "@/config/seo.json";
 import { getAllSectionsSafe } from "@/lib/content";
+import { siteWhatsapp } from "@/lib/siteWhatsapp";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -89,7 +90,7 @@ function jsonLd() {
     },
     areaServed: { "@type": "City", name: "Medellín" },
     priceRange: "$$",
-    sameAs: [seoConfig.socialMedia.facebook, seoConfig.socialMedia.instagram, seoConfig.socialMedia.whatsapp],
+    sameAs: [seoConfig.socialMedia.facebook, seoConfig.socialMedia.instagram, `https://wa.me/${siteWhatsapp()}`],
     openingHoursSpecification: [
       {
         "@type": "OpeningHoursSpecification",
@@ -156,7 +157,7 @@ export default async function RootLayout({ children }) {
         <Header logoUrl={logoUrl} whatsapp={whatsapp} />
         <main className="flex-1">{children}</main>
         <FloatingWhatsApp whatsapp={whatsapp} />
-        <Footer logoUrl={logoUrl} />
+        <Footer logoUrl={logoUrl} whatsapp={whatsapp} />
       </body>
     </html>
   );

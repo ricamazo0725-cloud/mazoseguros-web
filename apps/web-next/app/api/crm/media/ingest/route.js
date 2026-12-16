@@ -1,5 +1,7 @@
 import { supabaseAdmin, json } from "@/lib/serverAuth";
 import { processSoat } from "@/lib/soatReader";
+import { GRAPH } from "@/lib/whatsapp";
+import { lineOfRaw } from "@/lib/whatsappCore";
 
 // Descarga el audio/imagen/documento de un mensaje entrante de WhatsApp y lo guarda
 // en el bucket privado "crm-media" (los enlaces de WhatsApp vencen).
@@ -36,18 +38,28 @@ export async function POST(request) {
     return json({ error: reason }, 502);
   };
 
-  // Mensaje de WhatsApp (formato Meta v3 que reenvía Gupshup)
+  // Mensaje de WhatsApp (formato Meta v3: directo de Meta o reenviado por Gupshup)
   const wa = msg.raw?.entry?.[0]?.changes?.[0]?.value?.messages?.[0] || {};
   const media = wa[wa.type] || wa[msg.type] || {};
-  const url = media.url || media.link;
-  if (!url) {
+  let url = media.url || media.link;
+  let res;
+  if (lineOfRaw(msg.raw, env["META_WA_PHONE_NUMBER_ID"]) === "meta") {
+    // Meta entrega un id: primero se pide el enlace y ambos pasos llevan el token
+    const auth = { headers: { Authorization: `Bearer ${env["META_WA_TOKEN"]}` } };
+    const info = await fetch(`${GRAPH}/${media.id}`, auth).then((r) => r.json()).catch(() => ({}));
+    if (!info.url) return fail(`Meta no entregó el archivo (${info.error?.message || "sin enlace"})`);
+    url = info.url;
+    res = await fetch(url, auth);
+  } else if (!url) {
     return fail(`El mensaje no trae enlace del archivo (campos: ${Object.keys(media).join(", ") || "ninguno"})`);
   }
 
   // Los enlaces de Gupshup (filemanager) pueden pedir la API key
-  let res = await fetch(url);
-  if ((res.status === 401 || res.status === 403) && env["GUPSHUP_API_KEY"]) {
-    res = await fetch(url, { headers: { apikey: env["GUPSHUP_API_KEY"] } });
+  if (!res) {
+    res = await fetch(url);
+    if ((res.status === 401 || res.status === 403) && env["GUPSHUP_API_KEY"]) {
+      res = await fetch(url, { headers: { apikey: env["GUPSHUP_API_KEY"] } });
+    }
   }
   if (!res.ok) return fail(`No se pudo descargar (${res.status})`);
 

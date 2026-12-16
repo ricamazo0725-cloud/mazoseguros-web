@@ -1,4 +1,4 @@
-import seoConfig from "@/config/seo.json";
+import { siteWhatsapp } from "@/lib/siteWhatsapp";
 
 // Server Component — sin cambios de comportamiento frente al Hero.jsx
 // original, solo que ahora recibe sus datos ya resueltos en el servidor
@@ -31,7 +31,7 @@ export default function Hero({ data, bgImage }) {
 
         <div className="mt-10 flex flex-wrap gap-4">
           <a
-            href={`https://wa.me/${(data?.whatsapp || seoConfig.contact.whatsapp).replace(/\D/g, "")}?text=${encodeURIComponent("Hola, vengo del sitio web de Mazoseguros.")}`}
+            href={`https://wa.me/${siteWhatsapp(data?.whatsapp)}?text=${encodeURIComponent("Hola, vengo del sitio web de Mazoseguros.")}`}
             target="_blank"
             rel="noreferrer"
             className="btn-cta"
