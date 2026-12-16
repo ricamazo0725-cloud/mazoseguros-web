@@ -11,23 +11,33 @@ async function rpc(sb, name, args) {
   return data;
 }
 
+// Devuelve un resumen de lo que pasó, para el diagnóstico del webhook
 export async function handleMetaEvent(payload, { sb, phoneNumberId, send }) {
+  const resumen = { mensajes: 0, estados: 0, otroNumero: null, errores: [] };
   for (const entry of payload?.entry || []) {
     for (const { value } of entry.changes || []) {
       // La misma app puede recibir eventos de otros números: solo atendemos el nuestro
-      if (value?.metadata?.phone_number_id !== phoneNumberId) continue;
+      if (value?.metadata?.phone_number_id !== phoneNumberId) {
+        resumen.otroNumero = value?.metadata?.phone_number_id ?? "sin identificador";
+        console.warn("WhatsApp: evento de otro número", resumen.otroNumero);
+        continue;
+      }
       for (const s of value.statuses || []) {
+        resumen.estados++;
         await rpc(sb, "crm_update_status", { p_wa_message_id: s.id, p_status: s.status });
       }
       for (const m of value.messages || []) {
+        resumen.mensajes++;
         try {
           await handleMessage(m, value, { sb, send });
         } catch (e) {
           console.error("WhatsApp entrante:", m.id, e.message);
+          resumen.errores.push(e.message.slice(0, 200));
         }
       }
     }
   }
+  return resumen;
 }
 
 async function handleMessage(m, value, { sb, send }) {
