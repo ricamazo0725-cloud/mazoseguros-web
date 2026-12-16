@@ -57,7 +57,8 @@ export default function Footer({ whatsapp, logoUrl }) {
       </div>
       <div className="border-t border-primary-foreground/15">
         <div className="max-w-6xl mx-auto px-6 py-5 text-xs text-primary-foreground/60 font-mono">
-          © {new Date().getFullYear()} Mazoseguros — Agencia de seguros en Medellín
+          © {new Date().getFullYear()} Mazoseguros — Agencia de seguros en Medellín ·{" "}
+          <a href="/privacidad" className="underline hover:text-primary-foreground">Política de privacidad</a>
         </div>
       </div>
     </footer>
